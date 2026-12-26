@@ -55,6 +55,10 @@ impl App {
             }
             Act::Close => self.close(true),
 
+            // With several windows there is a choice to make: show them, as resting on the icon does.
+            Act::App(id) if at.slot == Slot::Bar(smooth_core::config::Island::Apps) && self.windows_of(&id, at.monitor).len() > 1 => {
+                self.open_soft(What::Windows(id), at.monitor, at.from);
+            }
             Act::App(id) => self.app(&id, at.monitor),
             Act::Windows(id) => self.open(What::Windows(id), Some(at.monitor), Some(at.from)),
             Act::Launch(id) => self.launch(id, false),
