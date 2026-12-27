@@ -255,7 +255,7 @@ fn rows(l: &mut List, p: Page) {
             l.pick(
                 tr("Taskbar style"),
                 tr("Also in the right-click menu of the bar"),
-                &[to(tr("Floating"), Behavior::Float), to(tr("Auto-hide"), Behavior::Leave), to(tr("Classic"), Behavior::Space), to(tr("Always hidden"), Behavior::Hidden)],
+                &[to(tr("Floating"), Behavior::Float), to(tr("Auto-hide"), Behavior::Leave), to(tr("Classic"), Behavior::Space), to(tr("Hidden"), Behavior::Hidden)],
             );
             l.note(match now {
                 Behavior::Float => tr("Windows fill the screen and the bar floats in front of them."),

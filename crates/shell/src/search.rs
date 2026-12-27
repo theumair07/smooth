@@ -232,7 +232,6 @@ mod tests {
         "Floating",
         "Auto-hide",
         "Classic",
-        "Always hidden",
         "Windows fill the screen and the bar floats in front of them.",
         "The bar hides while a window reaches it. Touch the edge of the screen to bring it back.",
         "Like the taskbar of Windows: maximised windows end where the bar begins.",

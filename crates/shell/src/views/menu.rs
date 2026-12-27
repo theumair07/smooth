@@ -102,7 +102,7 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
                 choice(tr("Floating"), Behavior::Float),
                 choice(tr("Auto-hide"), Behavior::Leave),
                 choice(tr("Classic"), Behavior::Space),
-                choice(tr("Always hidden"), Behavior::Hidden),
+                choice(tr("Hidden"), Behavior::Hidden),
                 None,
                 i(g::SPEED, tr("Task Manager"), Act::Url("taskmgr.exe".into())),
                 i(g::RESTART, tr("Restart Explorer"), Act::RestartExplorer),
