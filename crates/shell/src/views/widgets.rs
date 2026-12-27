@@ -306,9 +306,10 @@ fn plan(ui: &mut Ui, r: Rect, p: &Plan) {
     // The program of that service lends its icon, if it is here.
     let app = st.apps.iter().find(|a| a.name.eq_ignore_ascii_case(&p.maker)).or_else(|| st.apps.iter().find(|a| a.name.starts_with(&p.maker)));
     let icon = h.cut_left(22.0);
-    match app {
-        Some(a) => ui.picture(&IconRef::App(a.id.clone()), icon),
-        None => letter(ui.p, &c, &p.maker, icon),
+    match (crate::icons::logo(&p.maker).and_then(|k| st.icon(k)), app) {
+        (Some(b), _) => ui.p.image_fit(&b, icon.inset(1.0, 1.0), 1.0),
+        (None, Some(a)) => ui.picture(&IconRef::App(a.id.clone()), icon),
+        (None, None) => letter(ui.p, &c, &p.maker, icon),
     }
     h.cut_left(9.0);
     if now - p.seen > 1800 {

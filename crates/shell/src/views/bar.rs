@@ -395,8 +395,20 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 f.add(20.0, |ui, r| ui.p.ring(r.cx(), r.cy(), 8.5, 3.0, shown, load_color(&c, v), load_track(&c, v)));
                 f.gap(7.0);
                 if cfg.detail == Detail::Names {
-                    f.text(&p.name, 12.5, 400, c.dim);
-                    f.gap(5.0);
+                    let logo = crate::icons::logo(&p.maker);
+                    if let Some(k) = logo {
+                        f.add(17.0, |ui, r| {
+                            if let Some(b) = st.icon(k) {
+                                ui.p.image_fit(&b, r.center(17.0, 17.0), 1.0);
+                            }
+                        });
+                        f.gap(6.0);
+                    }
+                    // The logo says it already, unless there are several accounts.
+                    if logo.is_none() || p.name != p.maker {
+                        f.text(&p.name, 12.5, 400, c.dim);
+                        f.gap(5.0);
+                    }
                 }
                 f.sized(&percent(shown), "88%", 13.0, 600, c.text);
             }
