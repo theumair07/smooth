@@ -6,7 +6,6 @@ use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use windows::core::*;
 use windows::Win32::Foundation::*;
-use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Ole::*;
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
@@ -49,13 +48,6 @@ fn text(d: &IDataObject) -> Option<String> {
 }
 
 impl Target {
-    fn over(&self, pt: &POINTL) -> (i32, i32) {
-        let mut p = POINT { x: pt.x, y: pt.y };
-        unsafe {
-            let _ = ScreenToClient(hwnd(self.win), &mut p);
-        }
-        (p.x, p.y)
-    }
     fn effect(&self) -> DROPEFFECT {
         if self.storable.get() && ACCEPT_DROP.load(Relaxed) {
             DROPEFFECT_COPY
@@ -77,7 +69,7 @@ impl IDropTarget_Impl for Target_Impl {
         }
         // Always report drag coordinates (including images, URLs, and Smooth's own drags) so
         // hovering an app icon can bring that window forward without accepting a drop on the bar.
-        push(Ev::Drag(self.win, Some(self.over(pt)), self.storable.get()));
+        push(Ev::Drag(self.win, Some((pt.x, pt.y)), self.storable.get()));
         Ok(())
     }
     fn DragOver(&self, _: MODIFIERKEYS_FLAGS, pt: &POINTL, out: *mut DROPEFFECT) -> Result<()> {
@@ -88,7 +80,7 @@ impl IDropTarget_Impl for Target_Impl {
                 let _ = h.DragOver(&POINT { x: pt.x, y: pt.y }, fx);
             }
         }
-        push(Ev::Drag(self.win, Some(self.over(pt)), self.storable.get()));
+        push(Ev::Drag(self.win, Some((pt.x, pt.y)), self.storable.get()));
         Ok(())
     }
     fn DragLeave(&self) -> Result<()> {
