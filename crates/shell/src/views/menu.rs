@@ -3,10 +3,12 @@ use crate::search;
 use crate::state::*;
 use crate::ui::*;
 use smooth_compose::painter::Shared;
+use smooth_core::config::Behavior;
 use smooth_core::i18n::tr;
 use smooth_core::rect;
 use smooth_core::removal::{self, Remove};
 use smooth_core::stash::StashKind;
+use std::rc::Rc;
 
 struct Item {
     glyph: char,
@@ -18,6 +20,8 @@ const ROW: f32 = 34.0;
 const GAP: f32 = 9.0;
 /// Marks a line that only says something.
 const QUESTION: char = ' ';
+/// A choice that is not the current one: the place of its tick stays empty.
+const UNTICKED: char = '\0';
 
 /// Names what the uninstaller belongs to, which may be more than the app that was clicked.
 pub fn question(st: &State, id: &str) -> String {
@@ -85,6 +89,8 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
             vec![i(g::WINDOW, tr("Open"), Act::Url(path.clone())), i(g::FOLDER, tr("Show in folder"), Act::Reveal(path.clone())), i(g::COPY, tr("Copy the path"), Act::Copy(path.clone()))]
         }
         Menu::Bar => {
+            let now = st.cfg.bar.behavior();
+            let choice = |label, b| i(if now == b { g::CHECK } else { UNTICKED }, label, Act::Set(Rc::new(move |c| c.bar.set_behavior(b))));
             let mut v = vec![];
             if st.update.newer().is_some() {
                 v = vec![i(g::DOWNLOAD, tr("Update Smooth"), Act::Open(What::Update)), None];
@@ -92,6 +98,10 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
             v.extend([
                 i(g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General))),
                 i(g::APPS, tr("What is on the bar"), Act::Open(What::Settings(Page::Bar))),
+                None,
+                choice(tr("Float on top"), Behavior::Float),
+                choice(tr("Hide for full windows"), Behavior::Leave),
+                choice(tr("Keep space for the bar"), Behavior::Space),
                 None,
                 i(g::SPEED, tr("Task Manager"), Act::Url("taskmgr.exe".into())),
                 i(g::RESTART, tr("Restart Explorer"), Act::RestartExplorer),
@@ -170,7 +180,10 @@ pub fn draw(ui: &mut Ui, m: &Menu) {
         ui.spot(r, &i.label, 11.0, i.act);
         let mut q = r.inset(11.0, 0.0);
         let col = if i.bad { c.bad } else { c.text };
-        ui.p.icon(i.glyph, q.cut_left(16.0), 14.0, if i.bad { c.bad } else { c.dim });
+        let mark = q.cut_left(16.0);
+        if i.glyph != UNTICKED {
+            ui.p.icon(i.glyph, mark, 14.0, if i.bad { c.bad } else { c.dim });
+        }
         q.cut_left(12.0);
         ui.text(&i.label, q, 13.0, 400, col);
     }

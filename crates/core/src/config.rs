@@ -25,6 +25,18 @@ choice!(
     /// When the bar leaves by itself.
     Hide { Never, Covered, Always }
 );
+/// What the bar does about windows that fill the screen: `hide` and `reserve_space` as one choice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Behavior {
+    /// Stays in front of them.
+    Float,
+    /// Leaves while one reaches it.
+    Leave,
+    /// They end where it begins.
+    Space,
+    /// Never there unless called.
+    Hidden,
+}
 choice!(
     /// Which limit of an account stands for all of them.
     Number { Fullest, Session, Week }
@@ -207,6 +219,25 @@ impl Bar {
                 self.order.insert(at, Island::Tray);
             }
         }
+    }
+}
+
+impl Bar {
+    pub fn behavior(&self) -> Behavior {
+        match self.hide {
+            Hide::Never if self.reserve_space => Behavior::Space,
+            Hide::Never => Behavior::Float,
+            Hide::Covered => Behavior::Leave,
+            Hide::Always => Behavior::Hidden,
+        }
+    }
+    pub fn set_behavior(&mut self, b: Behavior) {
+        self.hide = match b {
+            Behavior::Float | Behavior::Space => Hide::Never,
+            Behavior::Leave => Hide::Covered,
+            Behavior::Hidden => Hide::Always,
+        };
+        self.reserve_space = b == Behavior::Space;
     }
 }
 
@@ -480,6 +511,20 @@ mod tests {
         let saved = Config::parse(&toml::to_string_pretty(&c).unwrap());
         assert!(saved.bar.middle_click_closes);
         assert!(!saved.bar.magnify);
+    }
+
+    #[test]
+    fn behavior_is_kept_whatever_it_was_before() {
+        use Behavior::*;
+        assert_eq!(Config::default().bar.behavior(), Space);
+        for from in [Float, Leave, Space, Hidden] {
+            for to in [Float, Leave, Space, Hidden] {
+                let mut c = Config::default();
+                c.bar.set_behavior(from);
+                c.bar.set_behavior(to);
+                assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()).bar.behavior(), to);
+            }
+        }
     }
 
     #[test]

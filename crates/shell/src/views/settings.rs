@@ -236,16 +236,19 @@ fn rows(l: &mut List, p: Page) {
                 );
             }
             l.toggle(tr("Floating panels"), tr("Open panels without moving the icons on the bar"), cfg.bar.floating_panels, |c| c.bar.floating_panels ^= true);
+            let now = cfg.bar.behavior();
+            let to = |label: &'static str, b: Behavior| -> Pick { (label, now == b, Rc::new(move |c: &mut Config| c.bar.set_behavior(b)) as Change) };
             l.pick(
-                tr("Hide by itself"),
-                tr("Touch the edge of the screen to bring it back"),
-                picks!(cfg.bar.hide, bar.hide; tr("Never") => Hide::Never, tr("When in the way") => Hide::Covered, tr("Always") => Hide::Always),
+                tr("With full windows"),
+                tr("Also in the right-click menu of the bar"),
+                &[to(tr("Float on top"), Behavior::Float), to(tr("Hide"), Behavior::Leave), to(tr("Keep space"), Behavior::Space), to(tr("Always hide"), Behavior::Hidden)],
             );
-            match cfg.bar.hide {
-                Hide::Never => l.toggle(tr("Keep space for the bar"), tr("Maximised windows end above it"), cfg.bar.reserve_space, |c| c.bar.reserve_space ^= true),
-                Hide::Covered => l.note(tr("The bar leaves while a window reaches it. The pill still comes out for notifications, codes and the volume.")),
-                Hide::Always => l.note(tr("The pill still comes out for notifications, codes and the volume.")),
-            }
+            l.note(match now {
+                Behavior::Float => tr("Windows fill the screen and the bar stays in front of them."),
+                Behavior::Leave => tr("The bar leaves while a window reaches it. Touch the edge of the screen to bring it back. The pill still comes out for notifications, codes and the volume."),
+                Behavior::Space => tr("Maximised windows end where the bar begins."),
+                Behavior::Hidden => tr("Touch the edge of the screen to bring the bar back. The pill still comes out for notifications, codes and the volume."),
+            });
             l.section(tr("Islands"));
             l.note(tr("Drag islands along the bar to arrange them."));
             l.button(tr("Tray icons"), "", tr("Choose"), Act::Open(What::Quick(Quick::Tray)));
