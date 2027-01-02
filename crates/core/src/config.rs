@@ -63,6 +63,30 @@ choice!(
     /// When the bar leaves by itself.
     Hide { Never, Covered, Always }
 );
+/// What the bar does about windows that fill the screen: `hide` and `reserve_space` as one choice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Behavior {
+    /// Stays in front of them.
+    Float,
+    /// Leaves while one reaches it.
+    Leave,
+    /// They end where it begins.
+    Space,
+    /// Never there unless called.
+    Hidden,
+}
+impl Behavior {
+    /// In the order of the settings.
+    pub const ALL: [Self; 4] = [Self::Float, Self::Leave, Self::Space, Self::Hidden];
+    /// What Win+T goes to: floating and auto-hide take turns, and the others lead to floating.
+    pub fn other(self) -> Self {
+        if self == Self::Float {
+            Self::Leave
+        } else {
+            Self::Float
+        }
+    }
+}
 choice!(
     /// Which screens tell about something new: all with a bar, the main one, or the one that is worked on.
     TellOn { All, Main, Used }
@@ -612,6 +636,22 @@ impl Bar {
         if s != OnScreen::default() {
             self.screens.insert(screen.to_owned(), s);
         }
+    }
+    pub fn behavior(&self) -> Behavior {
+        match self.hide {
+            Hide::Never if self.reserve_space => Behavior::Space,
+            Hide::Never => Behavior::Float,
+            Hide::Covered => Behavior::Leave,
+            Hide::Always => Behavior::Hidden,
+        }
+    }
+    pub fn set_behavior(&mut self, b: Behavior) {
+        self.hide = match b {
+            Behavior::Float | Behavior::Space => Hide::Never,
+            Behavior::Leave => Hide::Covered,
+            Behavior::Hidden => Hide::Always,
+        };
+        self.reserve_space = b == Behavior::Space;
     }
     pub fn hide_on(&self, screen: &str) -> Hide {
         self.screens.get(screen).and_then(|s| s.hide).unwrap_or(self.hide)
@@ -1599,6 +1639,24 @@ mod tests {
         let c = Config::parse(&toml::to_string_pretty(&c).unwrap());
         assert_eq!((c.status.hidden, c.status.seconds), (vec![Symbol::Sound], true));
         assert_eq!(Config::parse("[status]\nhidden = [\"toaster\"]\nseconds = true").status, Status { seconds: true, ..Default::default() });
+    }
+    #[test]
+    fn floating_and_auto_hide_take_turns() {
+        use Behavior::*;
+        assert_eq!([Float, Leave, Space, Hidden].map(Behavior::other), [Leave, Float, Float, Float]);
+    }
+    #[test]
+    fn behavior_is_kept_whatever_it_was_before() {
+        use Behavior::*;
+        assert_eq!(Config::default().bar.behavior(), Space);
+        for from in Behavior::ALL {
+            for to in Behavior::ALL {
+                let mut c = Config::default();
+                c.bar.set_behavior(from);
+                c.bar.set_behavior(to);
+                assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()).bar.behavior(), to);
+            }
+        }
     }
     #[test]
     fn middle_click_keeps_the_old_default_and_remembers_the_choice() {

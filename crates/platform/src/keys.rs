@@ -26,6 +26,8 @@ pub enum Key {
     Clips,
     /// Ctrl+Win+V: the volume of each app, and where the sound goes.
     Sound,
+    /// Win+T: the bar floats, or hides by itself.
+    Style,
     /// Alt+Tab pressed; true goes backwards.
     Switch(bool),
     /// The same with the key above Tab, for the windows of one app.
@@ -57,6 +59,7 @@ pub static VOLUME: AtomicBool = AtomicBool::new(false);
 pub static CLIPS: AtomicBool = AtomicBool::new(false);
 pub static SEARCH: AtomicBool = AtomicBool::new(false);
 pub static NOTES: AtomicBool = AtomicBool::new(false);
+pub static STYLE: AtomicBool = AtomicBool::new(false);
 /// Whether anybody wants to know of `Key::Language`: 1 for another language, 2 also for another way to write the same one.
 pub static LANGUAGE: AtomicU8 = AtomicU8::new(0);
 /// Whether anybody wants to know of `Key::Lock`.
@@ -156,6 +159,7 @@ struct On {
     clips: bool,
     search: bool,
     notes: bool,
+    style: bool,
     switching: bool,
     /// This is the key above Tab, and Alt with it is ours. What it types depends on the keyboard.
     above_tab: bool,
@@ -375,6 +379,7 @@ impl Machine {
             if !self.alt && !ctrl {
                 let k = match vk {
                     0x56 if on.clips && !self.shift => Some(Key::Clips),
+                    0x54 if on.style && !self.shift => Some(Key::Style),
                     _ if !on.win => None,
                     0x31..=0x39 => Some(Key::App(vk as usize - 0x31, self.shift)),
                     0x41 if !self.shift => Some(Key::Quick),
@@ -551,6 +556,7 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
                     clips: CLIPS.load(Relaxed),
                     search: SEARCH.load(Relaxed),
                     notes: NOTES.load(Relaxed),
+                    style: STYLE.load(Relaxed),
                     switching: SWITCHING.load(Relaxed),
                     // By its place on the keyboard.
                     above_tab: k.scanCode == 0x29 && !k.flags.contains(LLKHF_EXTENDED) && SAME_APP.load(Relaxed),
@@ -679,8 +685,21 @@ pub fn stop() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: On =
-        On { win_only: false, win: true, their_start: false, alt_tab: true, volume: true, clips: true, search: true, notes: true, switching: false, above_tab: false, deaf: false, locked: false };
+    const ALL: On = On {
+        win_only: false,
+        win: true,
+        their_start: false,
+        alt_tab: true,
+        volume: true,
+        clips: true,
+        search: true,
+        notes: true,
+        style: true,
+        switching: false,
+        above_tab: false,
+        deaf: false,
+        locked: false,
+    };
     fn run(m: &mut Machine, on: &On, keys: &[(u16, bool)]) -> Vec<Verdict> {
         keys.iter().map(|k| m.step(k.0, k.1, on, 0, false)).collect()
     }
@@ -746,7 +765,7 @@ mod tests {
     }
     #[test]
     fn game_mode_keeps_win_combinations_native() {
-        let on = On { win_only: true, win: false, alt_tab: false, volume: false, clips: false, notes: false, ..ALL };
+        let on = On { win_only: true, win: false, alt_tab: false, volume: false, clips: false, notes: false, style: false, ..ALL };
         for win in [LWIN, VK_RWIN.0] {
             let press = [(win, true), (win, false)];
             assert_eq!(run(&mut Machine::default(), &on, &press)[1], Verdict { swallow: false, mask: true, key: Some(Key::Win) });
@@ -760,7 +779,7 @@ mod tests {
     }
     #[test]
     fn when_windows_takes_no_keys_from_us() {
-        for on in [On { deaf: true, ..ALL }, On { deaf: true, win_only: true, win: false, clips: false, notes: false, ..ALL }] {
+        for on in [On { deaf: true, ..ALL }, On { deaf: true, win_only: true, win: false, clips: false, notes: false, style: false, ..ALL }] {
             // On its own: Windows hears nothing of it, so it cannot open its Start either.
             let v = run(&mut Machine::default(), &on, &[(LWIN, true), (LWIN, true), (LWIN, false)]);
             assert!(v.iter().all(|v| v.swallow));
@@ -809,7 +828,7 @@ mod tests {
     #[test]
     fn game_switcher_works_with_or_without_start() {
         for win_only in [false, true] {
-            let on = On { win_only, win: false, volume: false, clips: false, notes: false, ..ALL };
+            let on = On { win_only, win: false, volume: false, clips: false, notes: false, style: false, ..ALL };
             let mut m = Machine::default();
             let start = run(&mut m, &on, &[(ALT, true), (TAB, true)]);
             assert_eq!(start[1], Verdict { swallow: true, mask: false, key: Some(Key::Switch(false)) });
@@ -833,6 +852,22 @@ mod tests {
         assert_eq!(v[1], Verdict { swallow: true, mask: true, key: Some(Key::System) });
         assert!(v[2].swallow && v[3].swallow && v[2..].iter().all(|v| v.key.is_none()));
         assert_eq!(run(&mut Machine::default(), &On { win: false, ..ALL }, &[(LWIN, true), (VK_X.0, true)])[1], Verdict::default());
+    }
+    #[test]
+    fn style_of_the_bar() {
+        const T: u16 = 0x54;
+        // Several while Win stays down; holding the key does not run through them.
+        let v = run(&mut Machine::default(), &ALL, &[(LWIN, true), (T, true), (T, true), (T, false), (T, true), (T, false), (LWIN, false)]);
+        assert_eq!(v.iter().filter_map(|v| v.key).collect::<Vec<_>>(), [Key::Style, Key::Style]);
+        assert!(v[1..6].iter().all(|v| v.swallow));
+        assert_eq!(v[6], Verdict { swallow: false, mask: true, key: None }, "start must not open afterwards");
+        // With Shift, Ctrl or Alt it is somebody else's, and so is Win+T when this is off.
+        for with in [VK_LSHIFT.0, VK_LCONTROL.0, ALT] {
+            let v = run(&mut Machine::default(), &ALL, &[(LWIN, true), (with, true), (T, true), (T, false)]);
+            assert!(v.iter().all(|v| *v == Verdict::default()));
+        }
+        let v = run(&mut Machine::default(), &On { style: false, ..ALL }, &[(LWIN, true), (T, true), (T, false), (LWIN, false)]);
+        assert!(v.iter().all(|v| *v == Verdict::default()));
     }
     #[test]
     fn win_n_opens_notifications() {
@@ -1142,7 +1177,7 @@ mod tests {
         assert_eq!(v[2], Verdict { swallow: true, ..Default::default() }, "holding the key does not repeat");
         assert!(v[3].swallow && !v[4].swallow);
         // During a game too, where only Win alone is ours.
-        let game = On { win_only: true, win: false, alt_tab: false, volume: false, clips: false, notes: false, ..ALL };
+        let game = On { win_only: true, win: false, alt_tab: false, volume: false, clips: false, notes: false, style: false, ..ALL };
         let v = run(&mut Machine::default(), &game, &[(CTRL, true), (ESC, true), (ESC, false), (CTRL, false)]);
         assert_eq!(v[1], Verdict { swallow: true, mask: false, key: Some(Key::Win) });
         assert!(v[2].swallow && !v[3].swallow);
@@ -1222,8 +1257,8 @@ mod tests {
     }
     #[test]
     fn everything_off_changes_nothing() {
-        let off = On { win: false, alt_tab: false, volume: false, clips: false, notes: false, ..ALL };
-        let v = run(&mut Machine::default(), &off, &[(LWIN, true), (0x31, true), (0x56, true), (LWIN, false), (ALT, true), (TAB, true), (ALT, false), (VK_VOLUME_UP.0, true)]);
+        let off = On { win: false, alt_tab: false, volume: false, clips: false, notes: false, style: false, ..ALL };
+        let v = run(&mut Machine::default(), &off, &[(LWIN, true), (0x31, true), (0x56, true), (0x54, true), (LWIN, false), (ALT, true), (TAB, true), (ALT, false), (VK_VOLUME_UP.0, true)]);
         assert!(v.iter().all(|v| *v == Verdict::default()));
     }
 

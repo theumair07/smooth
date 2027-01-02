@@ -3,7 +3,7 @@ use crate::search;
 use crate::state::*;
 use crate::ui::*;
 use smooth_compose::painter::Shared;
-use smooth_core::config::{AtRest, Bar, Calendar, Config, DateShows, Detail, Engine};
+use smooth_core::config::{AtRest, Bar, Behavior, Calendar, Config, DateShows, Detail, Engine};
 use smooth_core::i18n::tr;
 use smooth_core::jumps;
 use smooth_core::removal::{self, Remove};
@@ -28,6 +28,15 @@ const NOTE: char = '\u{1}';
 const NOTE_H: f32 = 22.0;
 /// Leaves the place of the icon empty.
 const NONE: char = '\0';
+
+pub fn style(b: Behavior) -> &'static str {
+    match b {
+        Behavior::Float => tr("Floating"),
+        Behavior::Leave => tr("Auto-hide"),
+        Behavior::Space => tr("Classic"),
+        Behavior::Hidden => tr("Hidden"),
+    }
+}
 
 /// Names what the uninstaller belongs to, which may be more than the app that was clicked.
 pub fn question(st: &State, id: &str) -> String {
@@ -180,9 +189,10 @@ fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
             if !super::bar::opens_quick(st) {
                 v.extend([i(g::WIFI[4], tr("Quick settings"), Act::Open(What::Quick(Quick::Main))), None]);
             }
+            v.extend([i(g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General))), i(g::ISLANDS, tr("What is on the bar"), Act::Open(What::Settings(Page::Islands))), None]);
+            let now = st.cfg.bar.behavior();
+            v.extend(Behavior::ALL.map(|b| i(if now == b { g::CHECK } else { NONE }, style(b), Act::Set(std::rc::Rc::new(move |c: &mut Config| c.bar.set_behavior(b))))));
             v.extend([
-                i(g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General))),
-                i(g::ISLANDS, tr("What is on the bar"), Act::Open(What::Settings(Page::Islands))),
                 None,
                 i(g::SPEED, tr("Task Manager"), Act::Url(smooth_platform::util::system("taskmgr.exe"))),
                 i(g::RESTART, tr("Restart Explorer"), Act::RestartExplorer),

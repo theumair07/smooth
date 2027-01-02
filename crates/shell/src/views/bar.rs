@@ -882,8 +882,20 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 let Some(p) = p.filter(|_| !(quiet && ringed)) else { continue };
                 f.step(if ringed || marks { 7.0 } else { 0.0 });
                 if cfg.detail == Detail::Names && !f.down {
-                    f.text(&p.name, 12.5, 400, c.dim);
-                    f.gap(5.0);
+                    let logo = crate::icons::logo(&p.maker);
+                    if let Some(k) = logo {
+                        f.add(17.0, |ui, r| {
+                            if let Some(b) = st.icon(k) {
+                                ui.p.image_fit(&b, r.center(17.0, 17.0), 1.0);
+                            }
+                        });
+                        f.gap(6.0);
+                    }
+                    // The logo says it already, unless there are several accounts.
+                    if logo.is_none() || p.name != p.maker {
+                        f.text(&p.name, 12.5, 400, c.dim);
+                        f.gap(5.0);
+                    }
                 }
                 for (i, w) in windows.iter().enumerate() {
                     f.step(if i > 0 { 6.0 } else { 0.0 });

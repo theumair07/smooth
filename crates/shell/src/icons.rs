@@ -18,8 +18,18 @@ pub const FACE: &str = "face:";
 /// Pictures to look at closely: only a few of them are kept.
 pub const BIG: &str = "big:";
 
+/// The logos of the services whose limits are shown. The files are in `res`, from the MIT-licensed set of LobeHub.
+const LOGOS: [(&str, &[u8]); 2] = [("logo:claude", include_bytes!("../res/claude.png")), ("logo:codex", include_bytes!("../res/codex.png"))];
+/// The key of the logo of a service, if there is one here.
+pub fn logo(maker: &str) -> Option<&'static str> {
+    LOGOS.iter().map(|l| l.0).find(|k| k["logo:".len()..].eq_ignore_ascii_case(maker))
+}
+
 /// Slow; runs on a worker thread. `window` is one of the app's, if it has any.
 pub fn load(key: &str, window: Option<isize>) -> Option<Pixels> {
+    if let Some(l) = LOGOS.iter().find(|l| l.0 == key) {
+        return image::decode(l.1, 0).ok();
+    }
     // Windows cannot look into the pictures that were copied.
     let ours = |p, max| vault::ours(p).then(|| image::decode(&vault::read(p).ok()?, max).ok()).flatten();
     if let Some(p) = key.strip_prefix("preview:") {
@@ -48,4 +58,18 @@ pub fn load(key: &str, window: Option<isize>) -> Option<Pixels> {
     let own = window.filter(|_| matches!(ext.as_str(), "exe" | "lnk") && !apps::has_icon(key)).and_then(wins::icon);
     let app = || apps::icon(key, SIZE.load(Relaxed), LIGHT.load(Relaxed));
     own.or_else(app).or_else(|| apps::sender_icon(key)).or_else(|| window.and_then(wins::icon)).map(round)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn services_have_their_logos() {
+        let _ = unsafe { windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED) };
+        for m in ["Claude", "Codex"] {
+            let p = load(logo(m).unwrap(), None).unwrap();
+            assert_eq!((p.w, p.h, p.bgra[3]), (96, 96, 0), "{m} has a clear corner");
+        }
+        assert_eq!(logo("Cursor"), None);
+    }
 }

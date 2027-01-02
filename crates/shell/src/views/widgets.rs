@@ -456,6 +456,7 @@ fn service(ui: &mut Ui, r: Rect, maker: &str) -> (Rect, Rect) {
     let app = st.apps.iter().find(|a| a.name.eq_ignore_ascii_case(maker)).or_else(|| st.apps.iter().find(|a| a.name.starts_with(maker)));
     let icon = h.cut_left(22.0);
     match app {
+        _ if let Some(b) = crate::icons::logo(maker).and_then(|k| st.icon(k)) => ui.p.image_fit(&b, icon.inset(1.0, 1.0), 1.0),
         Some(a) => ui.picture(&IconRef::App(a.id.clone()), icon),
         None if super::marks::known(maker).is_some() => super::marks::draw(ui.p, maker, icon.center(18.0, 18.0), ui.c.text),
         None => letter(ui.p, &ui.c, maker, icon),

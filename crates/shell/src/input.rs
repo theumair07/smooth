@@ -1828,6 +1828,15 @@ impl App {
             Key::Clips => toggle(self, What::Clips, false),
             Key::Sound => toggle(self, What::Quick(Quick::Sound), false),
             Key::Quick => toggle(self, What::Quick(Quick::Main), false),
+            Key::Style => {
+                let b = self.st.cfg.bar.behavior().other();
+                self.set(|c| c.bar.set_behavior(b));
+                self.say(crate::views::menu::style(b), tr("Taskbar style"));
+                // Only a word about what was just done, so it need not stay as long as a notification.
+                if let Some(t) = &mut self.st.toast {
+                    t.until = Instant::now() + Duration::from_secs(2);
+                }
+            }
             Key::Notifications => {
                 if self.screen(self.here()).is_some_and(|s| crate::views::crowded_out(&self.st, s.ctx)) {
                     self.st.month = false;

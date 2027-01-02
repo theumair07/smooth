@@ -681,12 +681,15 @@ fn bar(l: &mut List) {
             picks!(cfg.bar.apps_on, bar.apps_on; tr("Every app") => AppsOn::Everywhere, tr("All on main") => AppsOn::MainAndOwn, tr("Only its own") => AppsOn::Own),
         );
     }
-    hiding(l, cfg.bar.hide, |h| Rc::new(move |c: &mut Config| c.bar.hide = h));
-    if cfg.bar.hide == Hide::Never {
-        let ends = if cfg.bar.edge.upright() { tr("Maximised windows end beside it") } else { tr("Maximised windows end above it") };
-        l.toggle(tr("Keep space for the bar"), ends, cfg.bar.reserve_space, |c| c.bar.reserve_space ^= true);
-    }
-    hiding_note(l, cfg.bar.hide);
+    let now = cfg.bar.behavior();
+    let to = |b: Behavior| -> Pick { (super::menu::style(b), now == b, Rc::new(move |c: &mut Config| c.bar.set_behavior(b)) as Change) };
+    l.pick(tr("Taskbar style"), tr("Also in the right-click menu of the bar"), &Behavior::ALL.map(to));
+    l.note(match now {
+        Behavior::Float => tr("Windows fill the screen and the bar floats in front of them."),
+        Behavior::Leave => tr("The bar hides while a window reaches it. Touch the edge of the screen to bring it back."),
+        Behavior::Space => tr("Like the taskbar of Windows: maximised windows end where the bar begins."),
+        Behavior::Hidden => tr("The bar only shows while you touch the edge of the screen."),
+    });
     if cfg.bar.hide != Hide::Never || st.choice().iter().any(|d| cfg.bar.hide_on(&d.key) != Hide::Never) {
         l.toggle(tr("Glow at the screen edge"), "", cfg.bar.edge_glow, |c| c.bar.edge_glow ^= true);
         l.toggle(tr("Thin line while hidden"), tr("Shows where the bar comes out, and turns amber when a program wants you"), cfg.bar.line, |c| c.bar.line ^= true);
@@ -1187,6 +1190,7 @@ fn keys(l: &mut List) {
         ("Win + X", tr("System tools")),
         ("Win + N", tr("Notifications")),
         ("Win + B", tr("Apps in the background")),
+        ("Win + T", tr("Floating or auto-hide")),
         ("Win + V", tr("What you copied")),
         ("Win + Ctrl + V", tr("Sound")),
         ("Alt + Tab", tr("Switch windows")),
